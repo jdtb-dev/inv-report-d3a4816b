@@ -603,6 +603,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <option value="in">Checked in</option>
       <option value="overkpi">Checked in over KPI</option>
     </select></label>
+    <label>Amazon status <select id="airStatus"></select></label>
     <input id="airSearch" type="search" placeholder="Shipment / order / tracking" style="width:190px">
     <button class="reset" id="airClear">Clear all</button>
   </div>
@@ -796,7 +797,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                  rcptKey:'checkin_date', rcptDir:'desc', rcptPage:1, rcptShip:'', rcptKind:'', rcptSide:'', rcptSheet:'',
                  awdKey:'flag_score', awdDir:'desc', awdPage:1, awdFlag:'',
                  recvYear:null, recvMode:'ship', recvFlag:'', recvPage:1, recvShipKey:'first', recvShipDir:'desc', recvSkuKey:'not_available', recvSkuDir:'desc',
-                 airQuarter:'', airFlag:'', airSearch:'', airPage:1, airKey:'', airDir:'desc' };
+                 airQuarter:'', airFlag:'', airStatus:'', airSearch:'', airPage:1, airKey:'', airDir:'desc' };
   var PAGE_SIZE = 20;
   var DATA = null;
   var currentPivotRows = [];
@@ -957,6 +958,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var aq = document.getElementById('airQuarter');
       aq.innerHTML = '<option value="">All quarters</option>' + qs.map(function(q){ return '<option value="'+q+'">'+q+'</option>'; }).join('');
       aq.addEventListener('change', function(){ state.airQuarter = this.value; state.airPage=1; render(); });
+      var stc = {};
+      AR.rows.forEach(function(r){ var k = r.status || '(none)'; stc[k] = (stc[k]||0) + 1; });
+      var ast = document.getElementById('airStatus');
+      ast.innerHTML = '<option value="">All statuses</option>' + Object.keys(stc).sort().map(function(k){ return '<option value="'+k+'">'+k+' ('+stc[k]+')</option>'; }).join('');
+      ast.addEventListener('change', function(){ state.airStatus = this.value; state.airPage=1; render(); });
       document.getElementById('airFlag').addEventListener('change', function(){ state.airFlag = this.value; state.airPage=1; render(); });
       document.getElementById('airSearch').addEventListener('input', function(){ state.airSearch = this.value.trim().toUpperCase(); state.airPage=1; render(); });
       document.getElementById('airClear').addEventListener('click', function(){ document.getElementById('resetBtn').click(); });
@@ -1016,8 +1022,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       ['rcptSearch','rcptKind','rcptSide','rcptSheet'].forEach(function(id){ document.getElementById(id).value=''; });
       state.awdFlag=''; state.awdPage=1; document.getElementById('awdRecFlag').value='';
       state.recvFlag=''; state.recvPage=1; document.getElementById('recvFlag').value='';
-      state.airQuarter=''; state.airFlag=''; state.airSearch=''; state.airPage=1;
-      ['airQuarter','airFlag','airSearch'].forEach(function(id){ document.getElementById(id).value=''; });
+      state.airQuarter=''; state.airFlag=''; state.airStatus=''; state.airSearch=''; state.airPage=1;
+      ['airQuarter','airFlag','airStatus','airSearch'].forEach(function(id){ document.getElementById(id).value=''; });
       state.ovDays=null; state.ovMethod=null; state.seaSel=null; state.agedSel=null; state.retSel=null;
       state.pivotPage=1; render();
     });
@@ -2524,6 +2530,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var k = DATA.air.kpi;
     return DATA.air.rows.filter(function(r){
       if(state.airQuarter && r.quarter!==state.airQuarter) return false;
+      if(state.airStatus && (r.status || '(none)')!==state.airStatus) return false;
       if(state.brand && r.brand!==state.brand) return false;
       if(state.sku && r.skus.map(function(s){ return s.toUpperCase(); }).indexOf(state.sku)<0) return false;
       if(state.airSearch && (r.sid+' '+r.order+' '+r.trk_txt).toUpperCase().indexOf(state.airSearch)<0) return false;
