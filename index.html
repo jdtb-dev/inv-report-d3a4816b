@@ -193,6 +193,12 @@
   table.aged-sum td[data-sel]:hover{background:var(--accent-soft);}
   table.aged-sum td.sel{background:var(--accent-soft)!important;color:var(--accent);font-weight:700;}
   .ret-ctl{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12px;}
+  .mselect{position:relative;}
+  .mselect>button{font:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer;}
+  .mselect .ms-panel{display:none;position:absolute;z-index:20;top:100%;left:0;margin-top:2px;padding:4px 0;min-width:170px;border:1px solid var(--border);border-radius:6px;background:var(--surface);box-shadow:0 4px 12px rgba(0,0,0,.15);}
+  .mselect.open .ms-panel{display:block;}
+  .mselect .ms-panel label{display:flex;align-items:center;gap:6px;padding:2px 10px;white-space:nowrap;cursor:pointer;}
+  .mselect .ms-panel label:hover{background:var(--bg);}
   .ret-ctl select{font:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);}
   .ret-sum-wrap, .ret-reason-wrap{max-width:1000px;}
   .ret-trend-wrap{max-width:1180px;}
@@ -603,7 +609,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <option value="in">Checked in</option>
       <option value="overkpi">Checked in over KPI</option>
     </select></label>
-    <label>Amazon status <select id="airStatus"></select></label>
+    <span>Amazon status</span><span class="mselect" id="airStatusWrap"><button type="button" id="airStatusBtn">All statuses &#9662;</button><div class="ms-panel" id="airStatus"></div></span>
     <input id="airSearch" type="search" placeholder="Shipment / order / tracking" style="width:190px">
     <button class="reset" id="airClear">Clear all</button>
   </div>
@@ -797,7 +803,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
                  rcptKey:'checkin_date', rcptDir:'desc', rcptPage:1, rcptShip:'', rcptKind:'', rcptSide:'', rcptSheet:'',
                  awdKey:'flag_score', awdDir:'desc', awdPage:1, awdFlag:'',
                  recvYear:null, recvMode:'ship', recvFlag:'', recvPage:1, recvShipKey:'first', recvShipDir:'desc', recvSkuKey:'not_available', recvSkuDir:'desc',
-                 airQuarter:'', airFlag:'', airStatus:'', airSearch:'', airPage:1, airKey:'', airDir:'desc' };
+                 airQuarter:'', airFlag:'', airStatus:[], airSearch:'', airPage:1, airKey:'', airDir:'desc' };
   var PAGE_SIZE = 20;
   var DATA = null;
   var currentPivotRows = [];
@@ -960,9 +966,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       aq.addEventListener('change', function(){ state.airQuarter = this.value; state.airPage=1; render(); });
       var stc = {};
       AR.rows.forEach(function(r){ var k = r.status || '(none)'; stc[k] = (stc[k]||0) + 1; });
-      var ast = document.getElementById('airStatus');
-      ast.innerHTML = '<option value="">All statuses</option>' + Object.keys(stc).sort().map(function(k){ return '<option value="'+k+'">'+k+' ('+stc[k]+')</option>'; }).join('');
-      ast.addEventListener('change', function(){ state.airStatus = this.value; state.airPage=1; render(); });
+      // Amazon status: dropdown of checkboxes, several statuses can be ticked at once (none ticked = all).
+      var ast = document.getElementById('airStatus'), astWrap = document.getElementById('airStatusWrap');
+      ast.innerHTML = Object.keys(stc).sort().map(function(k){ return '<label><input type="checkbox" value="'+k+'">'+k+' ('+stc[k]+')</label>'; }).join('');
+      ast.addEventListener('change', function(){
+        state.airStatus = [].slice.call(ast.querySelectorAll('input:checked')).map(function(c){ return c.value; });
+        state.airPage=1; render();
+      });
+      document.getElementById('airStatusBtn').addEventListener('click', function(e){ e.stopPropagation(); astWrap.classList.toggle('open'); });
+      ast.addEventListener('click', function(e){ e.stopPropagation(); });
+      document.addEventListener('click', function(){ astWrap.classList.remove('open'); });
       document.getElementById('airFlag').addEventListener('change', function(){ state.airFlag = this.value; state.airPage=1; render(); });
       document.getElementById('airSearch').addEventListener('input', function(){ state.airSearch = this.value.trim().toUpperCase(); state.airPage=1; render(); });
       document.getElementById('airClear').addEventListener('click', function(){ document.getElementById('resetBtn').click(); });
@@ -1022,8 +1035,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       ['rcptSearch','rcptKind','rcptSide','rcptSheet'].forEach(function(id){ document.getElementById(id).value=''; });
       state.awdFlag=''; state.awdPage=1; document.getElementById('awdRecFlag').value='';
       state.recvFlag=''; state.recvPage=1; document.getElementById('recvFlag').value='';
-      state.airQuarter=''; state.airFlag=''; state.airStatus=''; state.airSearch=''; state.airPage=1;
-      ['airQuarter','airFlag','airStatus','airSearch'].forEach(function(id){ document.getElementById(id).value=''; });
+      state.airQuarter=''; state.airFlag=''; state.airStatus=[]; [].forEach.call(document.querySelectorAll('#airStatus input'), function(c){ c.checked=false; }); state.airSearch=''; state.airPage=1;
+      ['airQuarter','airFlag','airSearch'].forEach(function(id){ document.getElementById(id).value=''; });
       state.ovDays=null; state.ovMethod=null; state.seaSel=null; state.agedSel=null; state.retSel=null;
       state.pivotPage=1; render();
     });
@@ -2530,7 +2543,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var k = DATA.air.kpi;
     return DATA.air.rows.filter(function(r){
       if(state.airQuarter && r.quarter!==state.airQuarter) return false;
-      if(state.airStatus && (r.status || '(none)')!==state.airStatus) return false;
+      if(state.airStatus.length && state.airStatus.indexOf(r.status || '(none)')<0) return false;
       if(state.brand && r.brand!==state.brand) return false;
       if(state.sku && r.skus.map(function(s){ return s.toUpperCase(); }).indexOf(state.sku)<0) return false;
       if(state.airSearch && (r.sid+' '+r.order+' '+r.trk_txt).toUpperCase().indexOf(state.airSearch)<0) return false;
@@ -2579,6 +2592,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       'refreshed by the daily job — when it has no events, click the number to open the carrier\'s page.';
     var n = function(v){ return v==null ? '<span class="muted">–</span>' : fmtInt(v); };
     var dt = function(v){ return v ? fmtFullDate(v) : '<span class="muted">–</span>'; };
+    var sel = state.airStatus;
+    document.getElementById('airStatusBtn').innerHTML = (!sel.length ? 'All statuses' : sel.length<=2 ? sel.join(', ') : sel.length+' statuses') + ' &#9662;';
     var rows = airSorted(airFiltered());
     var pages = Math.max(1, Math.ceil(rows.length/AIR_PAGE)); if(state.airPage>pages) state.airPage = pages;
     var pageRows = rows.slice((state.airPage-1)*AIR_PAGE, state.airPage*AIR_PAGE);
